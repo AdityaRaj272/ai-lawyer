@@ -33,6 +33,8 @@ Without this, the app runs in **guest mode**: no login, and cases are stored on 
 
 On Streamlit Community Cloud, paste the same `[auth]` block into the app's *Secrets* settings.
 
+With sign-in on, the start page also offers **Continue as guest**. Each guest gets a private, temporary folder (`data/cases/guests/<random id>/`). The id sits in the page URL, so refreshing keeps the guest's cases, and guests never see each other's cases or any account's.
+
 ## What it does
 
 1. **Talk.** Type, record voice, or attach files in the chat box. It replies in your language and script (English, Hinglish, Hindi, Tamil and others). Each turn it asks up to 3 specific questions for missing details (exact dates, full names, addresses, amounts) and asks you to upload proof, plus the other party's phone, address and photo or ID.

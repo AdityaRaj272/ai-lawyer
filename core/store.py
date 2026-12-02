@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import uuid
 from datetime import datetime
@@ -59,6 +60,13 @@ def user_root(user_id: str | None) -> Path:
     if not user_id:
         return DATA_DIR
     return DATA_DIR / "users" / hashlib.sha256(user_id.lower().encode()).hexdigest()[:20]
+
+
+def guest_root(guest_id: str) -> Path:
+    """'Continue as guest' on a sign-in deployment: a private folder per guest, kept apart from accounts."""
+    if not re.fullmatch(r"[0-9a-f]{16}", guest_id or ""):
+        raise ValueError("bad guest id")
+    return DATA_DIR / "guests" / guest_id
 
 
 def _root(case: dict, base: Path | None) -> Path | None:

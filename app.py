@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import re
+import uuid
 
 import streamlit as st
 from dotenv import load_dotenv
@@ -58,18 +59,39 @@ def auth_configured() -> bool:
         return False
 
 
+def start_guest() -> None:
+    """Private guest folder; its id sits in the URL so a page refresh keeps the guest's cases."""
+    st.query_params["guest"] = uuid.uuid4().hex[:16]
+
+
+def end_guest() -> None:
+    st.query_params.pop("guest", None)
+    for k in ("case_id", "case_menu"):
+        st.session_state.pop(k, None)
+
+
 AUTH = auth_configured()
-if AUTH and not st.user.get("is_logged_in", False):
+SIGNED_IN = AUTH and st.user.get("is_logged_in", False)
+GUEST_ID = st.query_params.get("guest") if AUTH and not SIGNED_IN else None
+if GUEST_ID:
+    try:
+        GUEST_ROOT = store.guest_root(GUEST_ID)
+    except ValueError:  # tampered or stale link
+        end_guest()
+        st.rerun()
+if AUTH and not SIGNED_IN and not GUEST_ID:
     _, mid, _ = st.columns([1, 2, 1])
     with mid:
         st.title(":material/balance: Nyaya")
         st.markdown("AI legal help for everyday problems in India - security deposits, unpaid salary, refunds and notices. "
-                    "Your cases and evidence are private to your account.")
+                    "Sign in to keep your cases private to your account, or try it as a guest.")
         st.button("Sign in with Google", icon=":material/login:", type="primary", on_click=st.login, width="stretch")
-        st.caption("Nyaya is an AI assistant, not a lawyer. Free legal aid: NALSA 15100.")
+        st.button("Continue as guest", icon=":material/person_off:", on_click=start_guest, width="stretch")
+        st.caption("Guest cases are temporary and tied to this browser link. "
+                   "Nyaya is an AI assistant, not a lawyer. Free legal aid: NALSA 15100.")
     st.stop()
-USER_ID = st.user.email if AUTH else None
-ROOT = store.user_root(USER_ID)
+USER_ID = st.user.email if SIGNED_IN else None
+ROOT = GUEST_ROOT if GUEST_ID else store.user_root(USER_ID)
 
 I = {  # one place for every icon (Material Symbols)
     "app": ":material/balance:", "user": ":material/person:", "other_side": ":material/record_voice_over:",
@@ -160,7 +182,14 @@ with st.sidebar:
         st.error(f"Add {key_env} to .env (or above) to enable AI.", icon=I["key"])
 
     st.divider()
-    if AUTH:
+    if GUEST_ID:
+        with st.container(key="user_row"):
+            u1, u2 = st.columns([5, 1], vertical_alignment="center")
+            u1.markdown(":material/person_off: **Guest**  \n<small style='opacity:0.7'>Temporary - sign in to keep cases</small>",
+                        unsafe_allow_html=True)
+            u2.button("", icon=":material/login:", help="Leave guest mode and sign in", on_click=end_guest,
+                      key="leave_guest", type="tertiary")
+    elif AUTH:
         with st.container(key="user_row"):
             u1, u2 = st.columns([5, 1], vertical_alignment="center")
             email = (USER_ID or "").replace("@", "&#64;")  # stop Markdown auto-linking the address
